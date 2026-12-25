@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { format } from 'date-fns';
+import { differenceInCalendarDays, format, parseISO } from 'date-fns';
 import { Exercise, Achievement } from '../types';
 
 // Lista de logros predeterminados
@@ -86,28 +86,40 @@ export const getDefaultAchievements = (): Achievement[] => {
   ];
 };
 
+// Carga los logros guardados y agrega los predeterminados que falten
+// (por ejemplo, listas guardadas por versiones anteriores de la app)
+export const loadStoredAchievements = async (): Promise<{achievements: Achievement[], changed: boolean}> => {
+  const data = await AsyncStorage.getItem('abwheelAchievements');
+  const stored: Achievement[] = data ? JSON.parse(data) : [];
+  const missing = getDefaultAchievements().filter(
+    achievement => !stored.some(a => a.id === achievement.id)
+  );
+
+  return { achievements: [...stored, ...missing], changed: missing.length > 0 };
+};
+
 // Función para calcular la racha actual
 export const calculateStreak = (exercises: Exercise[]): number => {
   if (exercises.length === 0) return 0;
   
   // Ordenar ejercicios por fecha, más reciente primero
   const sortedExercises = [...exercises].sort(
-    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+    (a, b) => parseISO(b.date).getTime() - parseISO(a.date).getTime()
   );
   
   let streak = 1;
-  let currentDate = new Date(sortedExercises[0].date);
+  let currentDate = parseISO(sortedExercises[0].date);
   const today = new Date();
   
   // Verificar si el último ejercicio fue hoy o ayer
-  const dayDiff = Math.floor((today.getTime() - currentDate.getTime()) / (1000 * 60 * 60 * 24));
+  const dayDiff = differenceInCalendarDays(today, currentDate);
   
   if (dayDiff > 1) return 0;
   
   // Calcular racha
   for (let i = 1; i < sortedExercises.length; i++) {
-    const prevDate = new Date(sortedExercises[i].date);
-    const diffDays = Math.floor((currentDate.getTime() - prevDate.getTime()) / (1000 * 60 * 60 * 24));
+    const prevDate = parseISO(sortedExercises[i].date);
+    const diffDays = differenceInCalendarDays(currentDate, prevDate);
     
     if (diffDays === 1) {
       streak++;
@@ -124,17 +136,11 @@ export const calculateStreak = (exercises: Exercise[]): number => {
 export const checkAchievements = async (exercises: Exercise[]): Promise<{updated: boolean, newAchievements: Achievement[]}> => {
   try {
     // Obtener logros existentes
-    const achievementsData = await AsyncStorage.getItem('abwheelAchievements');
-    let achievements: Achievement[] = achievementsData ? JSON.parse(achievementsData) : getDefaultAchievements();
+    const { achievements, changed } = await loadStoredAchievements();
     
     const today = format(new Date(), 'yyyy-MM-dd');
-    let updated = false;
+    let updated = changed;
     let newAchievements: Achievement[] = [];
-    
-    // Si no hay logros guardados, inicializar con los predeterminados
-    if (!achievementsData) {
-      updated = true;
-    }
     
     // Calcular total de repeticiones
     const totalReps = exercises.reduce((sum, exercise) => sum + (exercise.sets * exercise.reps), 0);

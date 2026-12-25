@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { 
   View, 
   Text, 
@@ -20,8 +20,8 @@ interface AchievementUnlockedProps {
 }
 
 const AchievementUnlocked: React.FC<AchievementUnlockedProps> = ({ achievement, onClose }) => {
-  const translateY = new Animated.Value(-100);
-  const opacity = new Animated.Value(0);
+  const translateY = useRef(new Animated.Value(-100)).current;
+  const opacity = useRef(new Animated.Value(0)).current;
   
   useEffect(() => {
     // Reproducir sonido de logro
