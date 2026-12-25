@@ -117,6 +117,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
       {currentAchievement && (
         <AchievementUnlocked 
+          key={currentAchievement.id}
           achievement={currentAchievement} 
           onClose={handleAchievementClosed} 
         />

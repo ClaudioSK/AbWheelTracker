@@ -11,7 +11,7 @@ import {
   Platform
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { format } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RouteProp } from '@react-navigation/native';
@@ -131,7 +131,7 @@ const AddExerciseScreen: React.FC<AddExerciseScreenProps> = ({ navigation, route
 
   // Función auxiliar para formatear fechas de forma legible
   const formatDate = (dateString: string): string => {
-    const date = new Date(dateString);
+    const date = parseISO(dateString);
     return format(date, "d 'de' MMMM 'de' yyyy", { locale: es });
   };
 
@@ -159,6 +159,7 @@ const AddExerciseScreen: React.FC<AddExerciseScreenProps> = ({ navigation, route
     >
       {currentAchievement && (
         <AchievementUnlocked 
+          key={currentAchievement.id}
           achievement={currentAchievement} 
           onClose={handleAchievementClosed} 
         />

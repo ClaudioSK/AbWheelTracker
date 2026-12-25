@@ -8,11 +8,12 @@ import {
   Alert
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { format } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../App';
 import { Achievement } from '../types';
+import { loadStoredAchievements } from '../utils/achievements';
 
 type AchievementsScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'Achievements'>;
@@ -37,32 +38,13 @@ const AchievementsScreen: React.FC<AchievementsScreenProps> = ({ navigation }) =
     try {
       setLoading(true);
       
-      // Intentar cargar logros existentes
-      const data = await AsyncStorage.getItem('abwheelAchievements');
-      let existingAchievements: Achievement[] = data ? JSON.parse(data) : [];
-      
-      // Definir logros predeterminados si no existen
-      if (existingAchievements.length === 0) {
-        existingAchievements = getDefaultAchievements();
-        await AsyncStorage.setItem('abwheelAchievements', JSON.stringify(existingAchievements));
+      // Cargar logros, completando los predeterminados que falten
+      const { achievements: storedAchievements, changed } = await loadStoredAchievements();
+      if (changed) {
+        await AsyncStorage.setItem('abwheelAchievements', JSON.stringify(storedAchievements));
       }
       
-      // Verificar si hay logros que faltan en la lista guardada
-      const defaultAchievements = getDefaultAchievements();
-      let updated = false;
-      
-      defaultAchievements.forEach(defaultAchievement => {
-        if (!existingAchievements.some(a => a.id === defaultAchievement.id)) {
-          existingAchievements.push(defaultAchievement);
-          updated = true;
-        }
-      });
-      
-      if (updated) {
-        await AsyncStorage.setItem('abwheelAchievements', JSON.stringify(existingAchievements));
-      }
-      
-      setAchievements(existingAchievements);
+      setAchievements(storedAchievements);
     } catch (error) {
       console.error('Error loading achievements', error);
       Alert.alert('Error', 'No se pudieron cargar los logros');
@@ -71,65 +53,11 @@ const AchievementsScreen: React.FC<AchievementsScreenProps> = ({ navigation }) =
     }
   };
 
-  const getDefaultAchievements = (): Achievement[] => {
-    return [
-      {
-        id: 'first_exercise',
-        title: 'Primer Entrenamiento',
-        description: '¡Completaste tu primer ejercicio con la rueda abdominal!',
-        unlocked: false,
-        icon: '🎉'
-      },
-      {
-        id: 'streak_3',
-        title: '3 Días Seguidos',
-        description: '¡Has completado ejercicios durante 3 días consecutivos!',
-        unlocked: false,
-        icon: '🔥'
-      },
-      {
-        id: 'streak_7',
-        title: 'Semana Completa',
-        description: '¡Has completado ejercicios durante 7 días consecutivos!',
-        unlocked: false,
-        icon: '🏆'
-      },
-      {
-        id: 'streak_30',
-        title: 'Maestro de la Constancia',
-        description: '¡30 días consecutivos! Realmente estás comprometido.',
-        unlocked: false,
-        icon: '👑'
-      },
-      {
-        id: 'total_10',
-        title: 'Vamos empezando',
-        description: 'Has completado 10 sesiones de entrenamiento en total.',
-        unlocked: false,
-        icon: '🌱'
-      },
-      {
-        id: 'total_50',
-        title: 'Medio Centenar',
-        description: '50 sesiones de entrenamiento completadas. ¡Vas por buen camino!',
-        unlocked: false,
-        icon: '💪'
-      },
-      {
-        id: 'total_100',
-        title: 'Centenario',
-        description: '¡Has alcanzado 100 sesiones de entrenamiento! Eres imparable.',
-        unlocked: false,
-        icon: '🌟'
-      }
-    ];
-  };
-
   const formatDate = (dateString?: string): string => {
     if (!dateString) return 'No desbloqueado';
     
     try {
-      const date = new Date(dateString);
+      const date = parseISO(dateString);
       return format(date, "d 'de' MMMM 'de' yyyy", { locale: es });
     } catch (e) {
       return dateString;
